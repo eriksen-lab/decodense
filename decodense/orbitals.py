@@ -114,7 +114,14 @@ def assign_rdm1s(
         elif pop_method == "lowdin":
             mo = contract(
                 "ki,kl,lj->ij",
-                lo.orth.orth_ao(pmol, method="lowdin", s=s),
+                lo.orth.orth_ao(pmol, method="lowdin", pre_orth_ao=None, s=s),
+                s,
+                mo_coeff[i][:, spin_mo],
+            )
+        elif pop_method == "lowdin_ano":
+            mo = contract(
+                "ki,kl,lj->ij",
+                lo.orth.orth_ao(pmol, method="lowdin", pre_orth_ao="ANO", s=s),
                 s,
                 mo_coeff[i][:, spin_mo],
             )
