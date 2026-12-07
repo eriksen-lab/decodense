@@ -13,7 +13,10 @@ license-files = ["LICENSE"]
 dependencies = [
     "numpy",
     "pandas",
-    "pyscf",
+    # pyscf 2.15.1 fails to build on macOS arm64. Already fixed in pyscf
+    # (https://github.com/pyscf/pyscf/issues/3656 and 3659), but until a
+    # new release is out, this is a workaround.
+    "pyscf!=2.15.1",
     "scipy",
 ]
 

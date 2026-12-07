@@ -162,10 +162,17 @@ def sanity_check(
             'invalid MO basis. valid choices: "can" (default), "fb", or "pm"'
         )
     # population scheme
-    if decomp.pop_method not in ("mulliken", "lowdin", "meta_lowdin", "becke", "iao"):
+    if decomp.pop_method not in (
+        "mulliken",
+        "lowdin",
+        "lowdin_ano",
+        "meta_lowdin",
+        "becke",
+        "iao",
+    ):
         raise ValueError(
             'invalid population scheme. valid choices: "mulliken" (default), "lowdin", '
-            '"meta_lowdin", "becke", or "iao"'
+            '"lowdin_ano", "meta_lowdin", "becke", or "iao"'
         )
     # MO start guess (for localization)
     if decomp.mo_init not in ("can", "cholesky", "ibo"):
