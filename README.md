@@ -70,7 +70,6 @@ Pass these keyword arguments to **`DecompCls`** to configure the decomposition:
 | **`pop_method`** | `str` | `"mulliken"` | Population scheme: `"mulliken"`, `"lowdin"`, `"lowdin_ano"`, `"meta_lowdin"`, `"becke"`, or `"iao"`. |
 | **`prop`** | `str` | `"energy"` | Property to decompose: `"energy"` or `"dipole"`. |
 | **`minao`** | `str` | `"MINAO"` | Reference basis for IAO population analysis: `"MINAO"` or `"ANO"`. |
-| **`mo_basis`** | `str` | `"can"` | MO basis for the decomposition: `"can"` (canonical), `"fb"` (Foster-Boys), or `"pm"` (Pipek-Mezey). |
 | **`gauge_origin`** | `np.ndarray` | `[0, 0, 0]` | Gauge origin used for dipole-moment decomposition. |
 | **`ndo`** | `bool` | `False` | Natural Difference Orbitals (NDOs) decomposition. |
 | **`unit`** | `str` | `"au"` | Output unit: `"au"`, `"kcal_mol"`, `"ev"`, `"kj_mol"`, or `"debye"`. |
