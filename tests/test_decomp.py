@@ -24,7 +24,6 @@ def test_decomp_cls_part_method_defaults():
     "attr,bad_value,exception,message",
     [
         ("minao", "bad", ValueError, "invalid minao basis"),
-        ("mo_basis", "bad", ValueError, "invalid MO basis"),
         ("pop_method", "bad", ValueError, "invalid population scheme"),
         ("mo_init", "bad", ValueError, "invalid MO start guess"),
         ("loc_exp", 3, ValueError, "invalid localization exponent"),

@@ -87,7 +87,6 @@ def info(decomp: DecompCls, mol: Optional[gto.Mole] = None, **kwargs: float) -> 
     string += f" property            =  {decomp.prop}\n"
     string += f" partitioning        =  {decomp.part}\n"
     string += f" partitioning method =  {decomp.part_method}\n"
-    string += f" MO basis            =  {decomp.mo_basis}\n"
     string += f" population scheme   =  {decomp.pop_method}\n"
     string += f" MO start guess      =  {decomp.mo_init}\n"
     if mol is not None:

@@ -83,7 +83,6 @@ class KnownValues(unittest.TestCase):
             with self.subTest(part_pair=part_pair):
                 part, part_method = part_pair
                 decomp = decodense.DecompCls(
-                    mo_basis="pm",
                     pop_method="iao",
                     mo_init="ibo",
                     loc_exp=4,
