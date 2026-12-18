@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from decodense.orbitals import _population_becke, _population_mul, assign_rdm1s
 from pyscf import gto, scf
+from pyscf.scf.hirshfeld import hirshfeld_charges
 
 
 # mf fixtures
@@ -35,6 +36,16 @@ class MockMol:
 
     def intor_symmetric(self, key):
         return self._ovlp
+
+
+# occupied mo coefficients and unit occupations of an rhf or uhf calculation
+def _occ_mo(mf):
+    if mf.mo_coeff.ndim == 2:
+        mo = mf.mo_coeff[:, mf.mo_occ > 0.0]
+        return (mo, mo), (np.ones(mo.shape[1]), np.ones(mo.shape[1]))
+    mo_coeff = tuple(c[:, o > 0.0] for c, o in zip(mf.mo_coeff, mf.mo_occ))
+    mo_occ = tuple(np.ones(c.shape[1]) for c in mo_coeff)
+    return mo_coeff, mo_occ
 
 
 # assign_rdm1s
@@ -139,6 +150,18 @@ def test_assign_rdm1s_h2o_pop_methods(mf_h2o_rhf, pop_method, atol):
     assert np.allclose(weights[0].sum(axis=1), 1.0, atol=atol)
     population = weights[0].sum(axis=0) + weights[1].sum(axis=0)
     assert np.isclose(population.sum(), 10.0, atol=atol)
+
+
+# hirshfeld weights must reproduce the pyscf hirshfeld charges
+@pytest.mark.parametrize("mf_name", ["mf_h2o_rhf", "mf_oh"])
+def test_assign_rdm1s_hirshfeld(mf_name, request):
+    mf = request.getfixturevalue(mf_name)
+    mol = mf.mol
+    mo_coeff, mo_occ = _occ_mo(mf)
+    weights = assign_rdm1s(mol, mf, mo_coeff, mo_occ, "MINAO", "hirshfeld", False, 0)
+    charges = mol.atom_charges() - weights[0].sum(axis=0) - weights[1].sum(axis=0)
+    charges_ref = hirshfeld_charges(mol, mf.make_rdm1(), verbose=0)
+    assert np.allclose(charges, charges_ref, atol=1e-6)
 
 
 # _population_mul
