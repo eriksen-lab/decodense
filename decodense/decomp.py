@@ -160,11 +160,12 @@ def sanity_check(
         "lowdin_ano",
         "meta_lowdin",
         "becke",
+        "hirshfeld",
         "iao",
     ):
         raise ValueError(
             'invalid population scheme. valid choices: "mulliken" (default), "lowdin", '
-            '"lowdin_ano", "meta_lowdin", "becke", or "iao"'
+            '"lowdin_ano", "meta_lowdin", "becke", "hirshfeld", or "iao"'
         )
     # MO start guess (for localization)
     if decomp.mo_init not in ("can", "cholesky", "ibo"):
