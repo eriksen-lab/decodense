@@ -77,7 +77,7 @@ def assign_rdm1s(
         """
         if pop_method in ("becke", "hirshfeld"):
             # population weights of orb
-            return _population_becke(charge_matrix, mo)
+            return _population_grid(charge_matrix, mo)
         else:
             # mulliken population of each orbital, per basis function
             overlap_mo = contract("ji,jp->ip", ovlp, mo)
@@ -245,7 +245,7 @@ def _population_mul(
     return populations
 
 
-def _population_becke(charge_matrix: np.ndarray, orbs: np.ndarray) -> np.ndarray:
+def _population_grid(charge_matrix: np.ndarray, orbs: np.ndarray) -> np.ndarray:
     """
     this function returns the becke populations on the individual atoms
     """

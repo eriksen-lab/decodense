@@ -3,7 +3,7 @@
 
 import numpy as np
 import pytest
-from decodense.orbitals import _population_becke, _population_mul, assign_rdm1s
+from decodense.orbitals import _population_grid, _population_mul, assign_rdm1s
 from pyscf import gto, scf
 from pyscf.scf.hirshfeld import hirshfeld_charges
 
@@ -192,10 +192,10 @@ def test_population_mul():
     )
 
 
-# _population_becke
-# Becke populations must match hand-derived values
+# _population_grid
+# Becke populations on the grid must match hand-derived values
 def test_population_becke():
     orbs = np.array([[1.0, 2.0], [3.0, 1.0]])
     charge_matrix = np.array([[[1.0, 0.5], [0.5, 2.0]], [[2.0, 0.0], [0.0, 1.0]]])
-    populations = _population_becke(charge_matrix, orbs)
+    populations = _population_grid(charge_matrix, orbs)
     assert np.array_equal(populations, [[22.0, 11.0], [8.0, 9.0]])
