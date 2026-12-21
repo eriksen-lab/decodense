@@ -91,7 +91,9 @@ def assign_rdm1s(
     # becke / hirshfeld charge matrix, same for both spins
     if pop_method in ("becke", "hirshfeld"):
         if getattr(pmol, "pbc_intor", None):
-            raise NotImplementedError(f'Grid-based scheme "{pop_method}" for PBC systems')
+            raise NotImplementedError(
+                f'Grid-based scheme "{pop_method}" for PBC systems'
+            )
         charge_matrix = _grid_charge_matrix(mol, mf, dft_calc, pop_method)
 
     # loop over spin
