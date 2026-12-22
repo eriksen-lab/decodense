@@ -75,9 +75,9 @@ def assign_rdm1s(
         """
         this function computes the full set of population weights
         """
-        if pop_method == "becke":
+        if pop_method in ("becke", "hirshfeld"):
             # population weights of orb
-            return _population_becke(charge_matrix, mo)
+            return _population_grid(charge_matrix, mo)
         else:
             # mulliken population of each orbital, per basis function
             overlap_mo = contract("ji,jp->ip", ovlp, mo)
@@ -88,22 +88,13 @@ def assign_rdm1s(
     # init population weights array
     weights = []
 
-    # becke charge matrix, same for both spins
-    if pop_method == "becke":
+    # becke / hirshfeld charge matrix, same for both spins
+    if pop_method in ("becke", "hirshfeld"):
         if getattr(pmol, "pbc_intor", None):
-            raise NotImplementedError("PM becke scheme for PBC systems")
-        if dft_calc:
-            grid_coords, grid_weights = mf.grids.get_partition(mol, concat=False)
-            ni = mf._numint
-        else:
-            mf_becke = mol.RKS()
-            grid_coords, grid_weights = mf_becke.grids.get_partition(mol, concat=False)
-            ni = mf_becke._numint
-        charge_matrix = np.zeros([natm, pmol.nao_nr(), pmol.nao_nr()], dtype=np.float64)
-        for j in range(natm):
-            ao = ni.eval_ao(mol, grid_coords[j], deriv=0)
-            aow = np.einsum("pi,p->pi", ao, grid_weights[j])
-            charge_matrix[j] = contract("ki,kj->ij", aow, ao)
+            raise NotImplementedError(
+                f'Grid-based scheme "{pop_method}" for PBC systems'
+            )
+        charge_matrix = _grid_charge_matrix(mol, mf, dft_calc, pop_method)
 
     # loop over spin
     for i, spin_mo in enumerate((alpha, beta)):
@@ -136,12 +127,12 @@ def assign_rdm1s(
             iao = lo.iao.iao(mol, mo_coeff[i][:, spin_mo], minao=minao)
             iao = lo.vec_lowdin(iao, s)
             mo = contract("ki,kl,lj->ij", iao, s, mo_coeff[i][:, spin_mo])
-        elif pop_method == "becke":
+        elif pop_method in ["becke", "hirshfeld"]:
             mo = mo_coeff[i][:, spin_mo]
         else:
             raise ValueError(
                 f"invalid pop_method: {pop_method}. valid choices: `mulliken`, "
-                "`lowdin`, `meta_lowdin`, `iao`, or `becke`"
+                "`lowdin`, `lowdin_ano`, `meta_lowdin`, `iao`, `becke`, or `hirshfeld`"
             )
         mocc = mo_occ[i][spin_mo]
 
@@ -256,7 +247,7 @@ def _population_mul(
     return populations
 
 
-def _population_becke(charge_matrix: np.ndarray, orbs: np.ndarray) -> np.ndarray:
+def _population_grid(charge_matrix: np.ndarray, orbs: np.ndarray) -> np.ndarray:
     """
     this function returns the becke populations on the individual atoms
     """
@@ -264,3 +255,57 @@ def _population_becke(charge_matrix: np.ndarray, orbs: np.ndarray) -> np.ndarray
     populations = contract("mi,amn,ni->ia", orbs, charge_matrix, orbs)
 
     return populations
+
+
+def _grid_charge_matrix(
+    mol: gto.Mole,
+    mf: Union[scf.hf.SCF, dft.rks.KohnShamDFT],
+    dft_calc: bool,
+    pop_method: str,
+) -> np.ndarray:
+    """
+    this function returns the charge matrices
+    M^A_mn = int w_A(r) chi_m(r) chi_n(r) dr, with w_A the becke cell function
+    (pop_method = "becke") or the hirshfeld weight rho0_A / sum_B rho0_B
+    (pop_method = "hirshfeld"), rho0_A being the spherically averaged
+    free-atom densities as in pyscf.scf.hirshfeld (scf.hf.init_guess_by_atom)
+    """
+    if dft_calc:
+        grid_coords, grid_weights = mf.grids.get_partition(mol, concat=False)
+        ni = mf._numint
+    else:
+        mf_grid = mol.RKS()
+        grid_coords, grid_weights = mf_grid.grids.get_partition(mol, concat=False)
+        ni = mf_grid._numint
+    natm, nao = mol.natm, mol.nao_nr()
+    if pop_method == "hirshfeld":
+        # free-atom density matrices (atom-diagonal blocks used below)
+        dm0 = scf.hf.init_guess_by_atom(mol)
+        aoslices = mol.aoslice_by_atom()[:, 2:]
+    charge_matrix = np.zeros([natm, nao, nao], dtype=np.float64)
+    # loop over the atomic grids, which together form the molecular grid
+    for j in range(natm):
+        ao = ni.eval_ao(mol, grid_coords[j], deriv=0)
+        # weights of grid j for each atom
+        w = np.zeros([natm, grid_weights[j].size], dtype=np.float64)
+        if pop_method == "becke":
+            # grid j contributes to atom j only
+            atoms = [j]
+            w[j] = grid_weights[j]
+        else:
+            # grid j contributes to all atoms, according to the free-atom densities
+            atoms = range(natm)
+            rho0 = np.empty_like(w)
+            for a, (p0, p1) in enumerate(aoslices):
+                rho0[a] = contract(
+                    "pi,ij,pj->p", ao[:, p0:p1], dm0[p0:p1, p0:p1], ao[:, p0:p1]
+                )
+            rho0_tot = np.sum(rho0, axis=0)
+            # same screening as pyscf.scf.hirshfeld
+            mask = rho0_tot > 1.0e-20
+            w[:, mask] = grid_weights[j][mask] * rho0[:, mask] / rho0_tot[mask]
+        for a in atoms:
+            aow = np.einsum("pi,p->pi", ao, w[a])
+            charge_matrix[a] += contract("ki,kj->ij", aow, ao)
+
+    return charge_matrix

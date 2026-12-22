@@ -3,8 +3,9 @@
 
 import numpy as np
 import pytest
-from decodense.orbitals import _population_becke, _population_mul, assign_rdm1s
+from decodense.orbitals import _population_grid, _population_mul, assign_rdm1s
 from pyscf import gto, scf
+from pyscf.scf.hirshfeld import hirshfeld_charges
 
 
 # mf fixtures
@@ -35,6 +36,16 @@ class MockMol:
 
     def intor_symmetric(self, key):
         return self._ovlp
+
+
+# occupied mo coefficients and unit occupations of an rhf or uhf calculation
+def _occ_mo(mf):
+    if mf.mo_coeff.ndim == 2:
+        mo = mf.mo_coeff[:, mf.mo_occ > 0.0]
+        return (mo, mo), (np.ones(mo.shape[1]), np.ones(mo.shape[1]))
+    mo_coeff = tuple(c[:, o > 0.0] for c, o in zip(mf.mo_coeff, mf.mo_occ))
+    mo_occ = tuple(np.ones(c.shape[1]) for c in mo_coeff)
+    return mo_coeff, mo_occ
 
 
 # assign_rdm1s
@@ -141,6 +152,18 @@ def test_assign_rdm1s_h2o_pop_methods(mf_h2o_rhf, pop_method, atol):
     assert np.isclose(population.sum(), 10.0, atol=atol)
 
 
+# hirshfeld weights must reproduce the pyscf hirshfeld charges
+@pytest.mark.parametrize("mf_name", ["mf_h2o_rhf", "mf_oh"])
+def test_assign_rdm1s_hirshfeld(mf_name, request):
+    mf = request.getfixturevalue(mf_name)
+    mol = mf.mol
+    mo_coeff, mo_occ = _occ_mo(mf)
+    weights = assign_rdm1s(mol, mf, mo_coeff, mo_occ, "MINAO", "hirshfeld", False, 0)
+    charges = mol.atom_charges() - weights[0].sum(axis=0) - weights[1].sum(axis=0)
+    charges_ref = hirshfeld_charges(mol, mf.make_rdm1(), verbose=0)
+    assert np.allclose(charges, charges_ref, atol=1e-6)
+
+
 # _population_mul
 # Mulliken populations must match hand-derived values
 def test_population_mul():
@@ -169,10 +192,10 @@ def test_population_mul():
     )
 
 
-# _population_becke
-# Becke populations must match hand-derived values
+# _population_grid
+# Becke populations on the grid must match hand-derived values
 def test_population_becke():
     orbs = np.array([[1.0, 2.0], [3.0, 1.0]])
     charge_matrix = np.array([[[1.0, 0.5], [0.5, 2.0]], [[2.0, 0.0], [0.0, 1.0]]])
-    populations = _population_becke(charge_matrix, orbs)
+    populations = _population_grid(charge_matrix, orbs)
     assert np.array_equal(populations, [[22.0, 11.0], [8.0, 9.0]])
